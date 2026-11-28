@@ -60,9 +60,9 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0f172a] text-[#f1f5f9]">
+    <div className="flex min-h-screen flex-col bg-[#0f172a] text-[#f1f5f9] lg:h-screen lg:overflow-hidden">
       {/* Top Hairline Console Bar */}
-      <header className="border-b border-[#1e293b] bg-[#0f172a]">
+      <header className="shrink-0 border-b border-[#1e293b] bg-[#0f172a]">
         <div className="flex flex-wrap items-center justify-between gap-4 px-6">
           <div className="flex flex-wrap items-baseline gap-4 py-3.5 text-left">
             <h1 className="text-[18px] font-semibold leading-[1.2] tracking-[0.08em] text-[#f1f5f9]">
@@ -101,7 +101,11 @@ export default function App() {
       </header>
 
       {/* Active View */}
-      <main>
+      <main
+        className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${
+          route === 'interrogate' ? 'lg:overflow-hidden' : ''
+        }`}
+      >
         {route === 'interrogate' ? (
           <PolygraphView />
         ) : (

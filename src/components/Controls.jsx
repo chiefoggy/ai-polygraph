@@ -60,7 +60,7 @@ export default function Controls({
                 : 'bg-[#090e1a] text-[#64748b] hover:text-[#94a3b8]'
             } disabled:cursor-not-allowed disabled:opacity-60`}
           >
-            Inworld API
+            OpenAI Voice
           </button>
           <button
             type="button"
@@ -119,7 +119,7 @@ export default function Controls({
             : isConnected
               ? 'Terminate'
               : mode === 'live'
-                ? 'Connect Inworld'
+                ? 'Connect OpenAI'
                 : 'Arm Session'}
         </button>
 

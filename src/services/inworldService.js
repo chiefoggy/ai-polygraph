@@ -5,16 +5,16 @@ import {
 } from '../utils/emotionMapper';
 
 /**
- * Checks whether INWORLD_API_KEY is configured in .env on the Vite server.
+ * Checks whether OPENAI_API_KEY is configured in .env / Vercel environment variables.
  */
 export async function checkInworldKeyStatus() {
-  const response = await fetch('/api/inworld-status');
+  const response = await fetch('/api/openai-status');
   const payload = await response.json().catch(() => ({}));
   return Boolean(payload?.configured);
 }
 
 /**
- * Sends an interrogation turn to the Vite /api/interrogate proxy backed by INWORLD_API_KEY.
+ * Sends an interrogation turn to /api/interrogate backed by OPENAI_API_KEY.
  */
 export async function sendPlatformInterrogation({ history, message }) {
   const response = await fetch('/api/interrogate', {
@@ -25,10 +25,28 @@ export async function sendPlatformInterrogation({ history, message }) {
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(payload?.message || payload?.error || `Inworld request failed (${response.status})`);
+    throw new Error(payload?.message || payload?.error || `OpenAI request failed (${response.status})`);
   }
 
   return payload;
+}
+
+/**
+ * Requests MP3 speech synthesis from /api/tts (OpenAI tts-1). Returns null if unavailable.
+ */
+export async function fetchTtsAudio({ text, voice = 'onyx' }) {
+  try {
+    const response = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, voice }),
+    });
+    if (!response.ok) return null;
+    const payload = await response.json().catch(() => ({}));
+    return payload?.audioContent || null;
+  } catch {
+    return null;
+  }
 }
 
 /**

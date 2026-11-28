@@ -1,18 +1,18 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import {
-  handleInworldStatus,
-  handleInworldToken,
   handleInterrogate,
-} from './api/_inworld.js';
+  handleOpenAiStatus,
+  handleTts,
+} from './api/_openai.js';
 
-function inworldApiPlugin() {
+function openAiApiPlugin() {
   return {
-    name: 'inworld-api-middleware',
+    name: 'openai-api-middleware',
     configureServer(server) {
-      server.middlewares.use('/api/inworld-status', (req, res) => {
+      server.middlewares.use('/api/openai-status', (req, res) => {
         const env = loadEnv('development', process.cwd(), '');
-        handleInworldStatus(req, res, env);
+        handleOpenAiStatus(req, res, env);
       });
 
       server.middlewares.use('/api/interrogate', async (req, res) => {
@@ -20,16 +20,16 @@ function inworldApiPlugin() {
         await handleInterrogate(req, res, env);
       });
 
-      server.middlewares.use('/api/inworld-token', async (req, res) => {
+      server.middlewares.use('/api/tts', async (req, res) => {
         const env = loadEnv('development', process.cwd(), '');
-        await handleInworldToken(req, res, env);
+        await handleTts(req, res, env);
       });
     },
   };
 }
 
 export default defineConfig({
-  plugins: [react(), inworldApiPlugin()],
+  plugins: [react(), openAiApiPlugin()],
   build: {
     commonjsOptions: {
       transformMixedEsModules: true,

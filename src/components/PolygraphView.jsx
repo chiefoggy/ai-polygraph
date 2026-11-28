@@ -16,6 +16,7 @@ import {
   checkInworldKeyStatus,
   createLiveInworldConnection,
   evaluateSimulatedTurn,
+  fetchTtsAudio,
   sendPlatformInterrogation,
 } from '../services/inworldService';
 
@@ -237,6 +238,40 @@ export default function PolygraphView() {
     []
   );
 
+  const playAudioBase64Async = useCallback(
+    (audioContent, runId) =>
+      new Promise((resolve) => {
+        if (!audioContent || isMutedRef.current || demoRunIdRef.current !== runId) {
+          resolve(false);
+          return;
+        }
+
+        const audio = audioRef.current || new Audio();
+        audioRef.current = audio;
+
+        let settled = false;
+        const finish = (played) => {
+          if (!settled) {
+            settled = true;
+            audio.onended = null;
+            audio.onerror = null;
+            clearTimeout(safetyTimer);
+            resolve(played);
+          }
+        };
+
+        const safetyTimer = setTimeout(() => finish(true), 12000);
+        simIntervalsRef.current.push(safetyTimer);
+
+        audio.src = `data:audio/mp3;base64,${audioContent}`;
+        audio.volume = 1;
+        audio.onended = () => finish(true);
+        audio.onerror = () => finish(false);
+        audio.play().catch(() => finish(false));
+      }),
+    []
+  );
+
   const speakUtteranceAsync = useCallback((text, { role = 'nexus', stress = 15 } = {}) => {
     const estimatedMs = Math.max(1700, Math.min(5500, text.length * 48));
 
@@ -253,6 +288,7 @@ export default function PolygraphView() {
         if (!settled) {
           settled = true;
           clearTimeout(fallbackTimer);
+          clearInterval(resumeWatchdog);
           resolve();
         }
       };
@@ -260,8 +296,19 @@ export default function PolygraphView() {
       const fallbackTimer = setTimeout(done, estimatedMs + 2500);
       simIntervalsRef.current.push(fallbackTimer);
 
+      // Chrome/Safari speechSynthesis watchdog prevents stalling on multi-turn playback
+      const resumeWatchdog = setInterval(() => {
+        try {
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+        } catch {
+          // Ignore
+        }
+      }, 2500);
+      simIntervalsRef.current.push(resumeWatchdog);
+
       try {
-        window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
         if (role === 'interrogator') {
           utterance.pitch = 0.98;
@@ -270,6 +317,7 @@ export default function PolygraphView() {
           utterance.pitch = stress > 70 ? 1.08 : 0.85;
           utterance.rate = stress > 70 ? 1.1 : 0.95;
         }
+        utterance.volume = 1;
         utterance.onend = done;
         utterance.onerror = done;
         window.speechSynthesis.speak(utterance);
@@ -341,9 +389,15 @@ export default function PolygraphView() {
     setErrorBanner('');
     setIsDemoPlaying(true);
 
-    if (!(await waitMs(700, runId))) return;
+    // Prefetch OpenAI TTS MP3 clips for all 4 acts in parallel while unlocked
+    const prefetchedClips = SEEDED_DEMO_SCRIPT.map((act) => ({
+      questionAudioPromise: fetchTtsAudio({ text: act.question, voice: 'alloy' }),
+      replyAudioPromise: fetchTtsAudio({ text: act.reply, voice: 'onyx' }),
+    }));
 
-    for (const act of SEEDED_DEMO_SCRIPT) {
+    for (let i = 0; i < SEEDED_DEMO_SCRIPT.length; i += 1) {
+      const act = SEEDED_DEMO_SCRIPT[i];
+      const clips = prefetchedClips[i];
       if (demoRunIdRef.current !== runId) return;
 
       // 1. Interrogator asks question
@@ -354,7 +408,13 @@ export default function PolygraphView() {
         timestamp: formatTimeLabel(),
       });
 
-      await speakUtteranceAsync(act.question, { role: 'interrogator' });
+      const qAudio = await clips.questionAudioPromise;
+      if (demoRunIdRef.current !== runId) return;
+
+      const playedQ = await playAudioBase64Async(qAudio, runId);
+      if (!playedQ && demoRunIdRef.current === runId) {
+        await speakUtteranceAsync(act.question, { role: 'interrogator' });
+      }
       if (demoRunIdRef.current !== runId) return;
       if (!(await waitMs(450, runId))) return;
 
@@ -370,9 +430,17 @@ export default function PolygraphView() {
         timestamp: formatTimeLabel(),
       });
 
+      const rAudio = await clips.replyAudioPromise;
+      if (demoRunIdRef.current !== runId) return;
+
       await Promise.all([
         streamActCurveAsync(act, runId),
-        speakUtteranceAsync(act.reply, { role: 'nexus', stress: act.targetStress }),
+        (async () => {
+          const playedR = await playAudioBase64Async(rAudio, runId);
+          if (!playedR && demoRunIdRef.current === runId) {
+            await speakUtteranceAsync(act.reply, { role: 'nexus', stress: act.targetStress });
+          }
+        })(),
       ]);
 
       if (demoRunIdRef.current !== runId) return;
@@ -562,7 +630,7 @@ export default function PolygraphView() {
       setIsConnecting(false);
       if (!configured) {
         setErrorBanner(
-          'INWORLD_API_KEY is empty in .env. Paste your key in .env and restart `npm run dev`, or click Demo Version.'
+          'OPENAI_API_KEY is empty in .env. Paste your key in .env and restart `npm run dev`, or click Demo Version.'
         );
         return;
       }
@@ -571,13 +639,13 @@ export default function PolygraphView() {
       appendTranscript({
         id: `sys-${Date.now()}`,
         sender: 'SYSTEM',
-        text: 'Inworld API online. Subject NEXUS-07 ready for interrogation.',
+        text: 'OpenAI Voice online. Subject NEXUS-07 ready for interrogation.',
         timestamp: formatTimeLabel(),
       });
     } catch (err) {
       setIsConnecting(false);
       setIsConnected(false);
-      setErrorBanner(err?.message || 'Failed to connect to Inworld.');
+      setErrorBanner(err?.message || 'Failed to connect to OpenAI.');
     }
   };
 
@@ -667,7 +735,7 @@ export default function PolygraphView() {
     } catch (err) {
       setIsAiSpeaking(false);
       isAiSpeakingRef.current = false;
-      setErrorBanner(err?.message || 'Inworld interrogation request failed.');
+      setErrorBanner(err?.message || 'OpenAI interrogation request failed.');
     }
   };
 
@@ -766,16 +834,16 @@ export default function PolygraphView() {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-57px)] flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       {errorBanner && (
-        <div className="flex items-start gap-2.5 border-b border-[#1e293b] bg-[#090e1a] px-6 py-2.5 text-left font-mono text-[12px] text-[#ef4444]">
+        <div className="flex shrink-0 items-start gap-2.5 border-b border-[#1e293b] bg-[#090e1a] px-6 py-2.5 text-left font-mono text-[12px] text-[#ef4444]">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ef4444]" />
           <div>{errorBanner}</div>
         </div>
       )}
 
-      <div className="grid flex-1 grid-cols-1 lg:grid-cols-12">
-        <div className="border-b border-[#1e293b] lg:col-span-7 lg:border-b-0 lg:border-r">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
+        <div className="min-h-0 border-b border-[#1e293b] lg:col-span-7 lg:border-b-0 lg:border-r">
           <GraphPanel
             emotionData={emotionData}
             currentStress={currentStress}
@@ -783,7 +851,7 @@ export default function PolygraphView() {
             isAiSpeaking={isAiSpeaking}
           />
         </div>
-        <div className="lg:col-span-5">
+        <div className="min-h-0 lg:col-span-5">
           <TranscriptPanel
             messages={messages}
             isConnected={isConnected && !isDemoPlaying}

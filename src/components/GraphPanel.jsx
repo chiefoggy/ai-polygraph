@@ -87,7 +87,7 @@ export default function GraphPanel({ emotionData, currentStress, activeBehavior,
       {/* Recessed Polygraph Trace Bed */}
       <div
         ref={containerRef}
-        className="relative min-h-[320px] flex-1 bg-[#090e1a] px-3 py-2"
+        className="relative min-h-[260px] flex-1 bg-[#090e1a] px-3 py-2"
       >
         {/* 70% Deception Threshold Hairline */}
         <div

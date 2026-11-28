@@ -28,7 +28,7 @@ export default function TranscriptPanel({
   };
 
   return (
-    <section className="flex h-full min-h-[420px] flex-col bg-[#0f172a]">
+    <section className="flex h-full min-h-0 flex-col bg-[#0f172a]">
       {/* Stenography Header */}
       <div className="flex items-center justify-between border-b border-[#1e293b] px-6 py-4">
         <div className="space-y-1">
