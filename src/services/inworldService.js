@@ -32,14 +32,20 @@ export async function sendPlatformInterrogation({ history, message }) {
 }
 
 /**
- * Requests MP3 speech synthesis from /api/tts (OpenAI tts-1). Returns null if unavailable.
+ * Requests MP3 speech synthesis from /api/tts (OpenAI gpt-4o-mini-tts). Returns null if unavailable.
  */
-export async function fetchTtsAudio({ text, voice = 'onyx' }) {
+export async function fetchTtsAudio({
+  text,
+  voice = 'ash',
+  role = 'nexus',
+  behavior = 'NEUTRAL',
+  stress = 15,
+}) {
   try {
     const response = await fetch('/api/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, voice }),
+      body: JSON.stringify({ text, voice, role, behavior, stress }),
     });
     if (!response.ok) return null;
     const payload = await response.json().catch(() => ({}));

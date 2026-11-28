@@ -389,10 +389,20 @@ export default function PolygraphView() {
     setErrorBanner('');
     setIsDemoPlaying(true);
 
-    // Prefetch OpenAI TTS MP3 clips for all 4 acts in parallel while unlocked
+    // Prefetch expressive OpenAI TTS MP3 clips for all 4 acts in parallel while unlocked
     const prefetchedClips = SEEDED_DEMO_SCRIPT.map((act) => ({
-      questionAudioPromise: fetchTtsAudio({ text: act.question, voice: 'alloy' }),
-      replyAudioPromise: fetchTtsAudio({ text: act.reply, voice: 'onyx' }),
+      questionAudioPromise: fetchTtsAudio({
+        text: act.question,
+        voice: 'sage',
+        role: 'interrogator',
+      }),
+      replyAudioPromise: fetchTtsAudio({
+        text: act.reply,
+        voice: 'ash',
+        role: 'nexus',
+        behavior: act.behavior,
+        stress: act.targetStress,
+      }),
     }));
 
     for (let i = 0; i < SEEDED_DEMO_SCRIPT.length; i += 1) {

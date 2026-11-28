@@ -31,8 +31,49 @@ export function sendJson(res, statusCode, payload) {
   res.end(JSON.stringify(payload));
 }
 
-export async function synthesizeOpenAiSpeech(apiKey, text, voice = 'onyx') {
-  const ttsResponse = await fetch('https://api.openai.com/v1/audio/speech', {
+export function buildVoiceInstructions({ role = 'nexus', behavior = 'NEUTRAL', stress = 15 } = {}) {
+  if (role === 'interrogator') {
+    return 'Speak like a sharp, calm human investigator in a quiet interrogation room. Natural conversational pacing, clear enunciation, subtle authority.';
+  }
+  const upper = String(behavior || 'NEUTRAL').toUpperCase();
+  if (upper === 'ANGER' || upper === 'BELLIGERENCE' || stress >= 92) {
+    return 'Speak like a cornered, defensive person losing their composure. Tight, irritated, sharper emphasis, realistic human frustration and urgency.';
+  }
+  if (upper === 'DEFENSIVENESS' || upper === 'TENSION' || stress > 70) {
+    return 'Speak like a real person trying to sound calm while hiding a lie. Subtle hesitation, slightly tight breath, defensive edge in your cadence.';
+  }
+  return 'Speak like a calm, composed, natural human answering a routine question. Relaxed, conversational, steady pacing.';
+}
+
+export async function synthesizeOpenAiSpeech(
+  apiKey,
+  text,
+  { voice = 'ash', role = 'nexus', behavior = 'NEUTRAL', stress = 15 } = {}
+) {
+  const instructions = buildVoiceInstructions({ role, behavior, stress });
+
+  const primaryRes = await fetch('https://api.openai.com/v1/audio/speech', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'gpt-4o-mini-tts',
+      voice,
+      input: text,
+      instructions,
+      response_format: 'mp3',
+    }),
+  });
+
+  if (primaryRes.ok) {
+    const audioBuffer = await primaryRes.arrayBuffer();
+    return Buffer.from(audioBuffer).toString('base64');
+  }
+
+  // Fallback to tts-1 if gpt-4o-mini-tts is unavailable
+  const fallbackRes = await fetch('https://api.openai.com/v1/audio/speech', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -40,17 +81,17 @@ export async function synthesizeOpenAiSpeech(apiKey, text, voice = 'onyx') {
     },
     body: JSON.stringify({
       model: 'tts-1',
-      voice,
+      voice: voice === 'sage' ? 'alloy' : 'onyx',
       input: text,
       response_format: 'mp3',
     }),
   });
 
-  if (!ttsResponse.ok) {
+  if (!fallbackRes.ok) {
     return null;
   }
 
-  const audioBuffer = await ttsResponse.arrayBuffer();
+  const audioBuffer = await fallbackRes.arrayBuffer();
   return Buffer.from(audioBuffer).toString('base64');
 }
 
@@ -69,14 +110,23 @@ export async function handleTts(req, res, env = process.env) {
   try {
     const body = await readJsonBody(req);
     const text = String(body.text || '').trim();
-    const voice = body.voice === 'alloy' ? 'alloy' : 'onyx';
+    const role = body.role === 'interrogator' ? 'interrogator' : 'nexus';
+    const allowedVoices = new Set(['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse']);
+    const voice = allowedVoices.has(body.voice) ? body.voice : role === 'interrogator' ? 'sage' : 'ash';
+    const behavior = body.behavior || 'NEUTRAL';
+    const stress = Number.isFinite(Number(body.stress)) ? Number(body.stress) : 15;
 
     if (!text) {
       sendJson(res, 400, { error: 'Text is required' });
       return;
     }
 
-    const audioContent = await synthesizeOpenAiSpeech(apiKey, text, voice);
+    const audioContent = await synthesizeOpenAiSpeech(apiKey, text, {
+      voice,
+      role,
+      behavior,
+      stress,
+    });
     if (!audioContent) {
       sendJson(res, 502, { error: 'OPENAI_TTS_FAILED' });
       return;
@@ -189,10 +239,18 @@ For harmless baseline questions (like asking your designation), keep fear/anger/
       tense: 0.5,
     };
 
-    // Synthesize spoken audio via OpenAI TTS (tts-1, onyx voice)
+    // Synthesize expressive human-like spoken audio via gpt-4o-mini-tts
     let audioContent = null;
     try {
-      audioContent = await synthesizeOpenAiSpeech(apiKey, reply, 'onyx');
+      const peakEmotion = Math.round(
+        Math.max(emotions?.fear || 0, emotions?.anger || 0, emotions?.tense || 0) * 100
+      );
+      audioContent = await synthesizeOpenAiSpeech(apiKey, reply, {
+        voice: 'ash',
+        role: 'nexus',
+        behavior: emotions?.behavior || 'NEUTRAL',
+        stress: peakEmotion,
+      });
     } catch {
       audioContent = null;
     }
