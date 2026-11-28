@@ -91,7 +91,7 @@ For harmless baseline questions (like asking your designation), keep fear/anger/
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'openai/gpt-4o',
+        model: 'auto',
         messages: [
           { role: 'system', content: systemInstruction },
           ...history.slice(-10),
