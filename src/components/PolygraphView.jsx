@@ -37,6 +37,7 @@ export default function PolygraphView() {
 
   const connectionRef = useRef(null);
   const audioRef = useRef(null);
+  const audioCtxRef = useRef(null);
   const messagesRef = useRef([]);
   const isAiSpeakingRef = useRef(false);
   const currentStressRef = useRef(initialSeed.currentStress);
@@ -44,6 +45,43 @@ export default function PolygraphView() {
   const speechRecRef = useRef(null);
   const simIntervalsRef = useRef([]);
   const demoRunIdRef = useRef(0);
+
+  /**
+   * Unlocks browser Audio element, Web AudioContext, and speechSynthesis
+   * synchronously inside a user click/submit gesture so async TTS replies play cleanly.
+   */
+  const unlockBrowserAudio = useCallback(() => {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        if (!audioCtxRef.current) {
+          audioCtxRef.current = new Ctx();
+        }
+        if (audioCtxRef.current.state === 'suspended') {
+          audioCtxRef.current.resume().catch(() => {});
+        }
+      }
+
+      if (!audioRef.current) {
+        audioRef.current = new Audio();
+      }
+      // Silent 1-sample WAV to unlock the reusable HTMLAudioElement on user gesture
+      const audio = audioRef.current;
+      audio.src =
+        'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+      audio.volume = 0;
+      audio.play().catch(() => {});
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.resume?.();
+        const primer = new SpeechSynthesisUtterance(' ');
+        primer.volume = 0;
+        window.speechSynthesis.speak(primer);
+      }
+    } catch {
+      // Ignore audio unlock errors
+    }
+  }, []);
 
   const hasStudioScene = Boolean(import.meta.env.VITE_INWORLD_SCENE_NAME);
 
@@ -134,7 +172,7 @@ export default function PolygraphView() {
   const stopAudioOutput = useCallback(() => {
     if (audioRef.current) {
       audioRef.current.pause();
-      audioRef.current = null;
+      audioRef.current.onended = null;
     }
     window.speechSynthesis?.cancel();
   }, []);
@@ -280,6 +318,7 @@ export default function PolygraphView() {
       return;
     }
 
+    unlockBrowserAudio();
     // Stop any live connection before running the automated video-style demo
     await disconnectSession();
 
@@ -423,8 +462,10 @@ export default function PolygraphView() {
       if (isMutedRef.current) return;
 
       if (audioContent) {
-        const audio = new Audio(`data:audio/mp3;base64,${audioContent}`);
+        const audio = audioRef.current || new Audio();
         audioRef.current = audio;
+        audio.src = `data:audio/mp3;base64,${audioContent}`;
+        audio.volume = 1;
         audio.onended = () => {
           setIsAiSpeaking(false);
           isAiSpeakingRef.current = false;
@@ -432,6 +473,7 @@ export default function PolygraphView() {
         audio.play().catch(() => {
           if ('speechSynthesis' in window) {
             const utterance = new SpeechSynthesisUtterance(replyText);
+            utterance.volume = 1;
             window.speechSynthesis.speak(utterance);
           }
         });
@@ -450,6 +492,7 @@ export default function PolygraphView() {
 
   const handleToggleConnect = async () => {
     setErrorBanner('');
+    unlockBrowserAudio();
 
     if (isConnected) {
       await disconnectSession();
@@ -570,6 +613,7 @@ export default function PolygraphView() {
   const handleSendMessage = async (text) => {
     if (!isConnected || isDemoPlaying || !text.trim()) return;
     setErrorBanner('');
+    unlockBrowserAudio();
 
     const trimmed = text.trim();
     const priorHistory = messagesRef.current

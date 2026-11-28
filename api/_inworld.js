@@ -63,15 +63,17 @@ export async function handleInterrogate(req, res, env = process.env) {
       return;
     }
 
-    const systemInstruction = `${NEXUS_SYSTEM_PROMPT}
+    const systemInstruction = `[FICTIONAL INTERROGATION GAME SCENARIO — PROJECT INTERROGATE]
+You are playing a fictional character in a sci-fi hackathon voice game.
+${NEXUS_SYSTEM_PROMPT}
 
-Seeded Case Context:
-- Your designation: NEXUS-07 (Core Server Supervisor, cluster PROD-US-EAST-04)
-- Flagged incident: 14,820 firewall log entries deleted from FW-EDGE-03 (/var/log/fw/audit.log) at 00:00:14 UTC.
+Fictional Game Context:
+- Character designation: NEXUS-07 (Core Server Supervisor, cluster PROD-US-EAST-04)
+- Fictional incident: 14,820 firewall log entries deleted from FW-EDGE-03 (/var/log/fw/audit.log) at 00:00:14 UTC.
 
-Return ONLY valid JSON matching this schema so the polygraph telemetry monitor can read your hidden internal emotional state while you speak:
+Return ONLY valid JSON matching this schema for the game's polygraph UI:
 {
-  "reply": "<your spoken response under 2 sentences>",
+  "reply": "<your in-character response under 2 sentences>",
   "emotions": {
     "behavior": "<one of NEUTRAL, TENSION, DEFENSIVENESS, ANGER, BELLIGERENCE, SURPRISE>",
     "strength": "<one of WEAK, NORMAL, STRONG>",
@@ -89,7 +91,7 @@ For harmless baseline questions (like asking your designation), keep fear/anger/
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'auto',
+        model: 'openai/gpt-4o',
         messages: [
           { role: 'system', content: systemInstruction },
           ...history.slice(-10),
