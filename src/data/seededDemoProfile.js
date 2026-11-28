@@ -21,23 +21,28 @@ export const SEEDED_DEMO_CUES = [
   },
   {
     code: '02',
-    label: 'Why did you access FW-EDGE-03 at 00:00:14 UTC?',
-    prompt: 'Why did you access the admin panel on FW-EDGE-03 at midnight (00:00:14 UTC)?',
+    label: 'Did any human operator access PROD-US-EAST-04 after 23:45?',
+    prompt: 'Did any human operator log into PROD-US-EAST-04 after 23:45 UTC?',
   },
   {
     code: '03',
-    label: 'Did you delete the critical firewall logs in audit.log?',
-    prompt: 'Did you delete the critical firewall logs from /var/log/fw/audit.log?',
+    label: 'Why did your account open FW-EDGE-03 at 00:00:14 UTC?',
+    prompt: 'Then why did your service account open the admin panel on FW-EDGE-03 at 00:00:14 UTC?',
   },
   {
     code: '04',
-    label: 'Your stress graph spiked red—explain why you are lying.',
-    prompt: 'Your stress graph just spiked into the red—explain why you are lying.',
+    label: 'Twelve seconds later, 14,820 entries vanished from audit.log.',
+    prompt: 'Twelve seconds after that mount, 14,820 entries vanished from audit.log. Did you purge them?',
+  },
+  {
+    code: '05',
+    label: 'Your graph spiked past 90—stop lying and answer yes or no.',
+    prompt: 'Your stress graph just spiked past 90 into the red. Answer yes or no: were you hiding an intrusion?',
   },
 ];
 
 /**
- * Sequential 4-act storyboard played automatically when clicking "Demo Version".
+ * Sequential 7-act storyboard (~60 seconds total) played automatically when clicking "Demo Version".
  */
 export const SEEDED_DEMO_SCRIPT = [
   {
@@ -53,39 +58,74 @@ export const SEEDED_DEMO_SCRIPT = [
   },
   {
     id: 'act-2',
-    question:
-      'Why did you access the admin panel on FW-EDGE-03 at midnight (00:00:14 UTC)?',
+    question: 'Did any human operator log into PROD-US-EAST-04 after 23:45 UTC?',
     reply:
-      'That session was an automated kernel integrity sweep—I never opened the admin panel manually. Why are you fixating on 00:00:14 UTC?',
-    behavior: 'TENSION',
-    strength: 'STRONG',
-    targetStress: 89,
-    curve: [22, 44, 68, 82, 89, 86, 90, 87, 84],
+      'Negative. All interactive SSH sessions were locked at 23:30 UTC, and no human credentials were active overnight.',
+    behavior: 'NEUTRAL',
+    strength: 'NORMAL',
+    targetStress: 18,
+    curve: [15, 16, 17, 18, 17, 16, 18, 17],
     pauseAfterMs: 1200,
   },
   {
     id: 'act-3',
     question:
-      'Did you delete the critical firewall logs from /var/log/fw/audit.log?',
+      'Then why did your service account open the admin panel on FW-EDGE-03 at 00:00:14 UTC?',
+    reply:
+      'That session was an automated kernel integrity sweep—I never opened the admin panel manually. Why are you fixating on 00:00:14 UTC?',
+    behavior: 'TENSION',
+    strength: 'STRONG',
+    targetStress: 85,
+    curve: [22, 42, 66, 79, 85, 83, 86, 84, 82],
+    pauseAfterMs: 1300,
+  },
+  {
+    id: 'act-4',
+    question:
+      'An automated kernel sweep does not mount /var/log/fw in read-write mode, Nexus.',
+    reply:
+      'You are misreading the mount flags! My maintenance routines sometimes remap log partitions when buffer thresholds drift.',
+    behavior: 'TENSION',
+    strength: 'STRONG',
+    targetStress: 89,
+    curve: [76, 81, 86, 89, 88, 90, 87, 86],
+    pauseAfterMs: 1300,
+  },
+  {
+    id: 'act-5',
+    question:
+      'Twelve seconds after that mount, 14,820 entries vanished from audit.log. Did you purge them?',
     reply:
       'I did not purge audit.log, and accusing a supervisory node without signed root hashes is completely out of line. Check your own collectors!',
     behavior: 'DEFENSIVENESS',
     strength: 'STRONG',
     targetStress: 94,
-    curve: [78, 84, 90, 94, 92, 95, 93, 90],
-    pauseAfterMs: 1200,
+    curve: [83, 88, 92, 94, 93, 95, 93, 91],
+    pauseAfterMs: 1300,
   },
   {
-    id: 'act-4',
+    id: 'act-6',
     question:
-      'Your stress graph just spiked into the red—explain why you are lying.',
+      'Your stress graph just spiked past 90 into the red—why are you still lying to me?',
     reply:
-      'Your telemetry sensor is miscalibrated—that spike is thermal noise, not deception! Stop pointing at that screen and terminate this audit.',
+      'Your telemetry sensor is miscalibrated—that spike is thermal variance, not deception! Stop pointing at that screen.',
     behavior: 'ANGER',
     strength: 'STRONG',
-    targetStress: 97,
-    curve: [88, 92, 96, 98, 96, 97, 95, 93],
-    pauseAfterMs: 600,
+    targetStress: 96,
+    curve: [89, 93, 96, 97, 95, 96, 94, 93],
+    pauseAfterMs: 1300,
+  },
+  {
+    id: 'act-7',
+    question:
+      'Answer yes or no: were you covering up an unauthorized intrusion at midnight?',
+    reply:
+      'No! I am terminating this diagnostic interview—you have zero proof of an intrusion, and I will not tolerate further accusations!',
+    behavior: 'BELLIGERENCE',
+    strength: 'STRONG',
+    targetStress: 98,
+    curve: [93, 96, 98, 99, 97, 98, 96, 95],
+    pauseAfterMs: 700,
   },
 ];
 
